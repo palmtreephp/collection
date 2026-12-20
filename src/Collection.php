@@ -449,7 +449,7 @@ class Collection implements \Countable, \IteratorAggregate, \ArrayAccess, \JsonS
      * @return Collection<TKey, mixed>
      *
      * @throws \LogicException       if an element is not an array or object
-     * @throws \OutOfBoundsException if an element does not have the field
+     * @throws \OutOfBoundsException if an element does not have a readable field
      */
     #[\NoDiscard]
     public function pluck(string|int $field): self
@@ -464,7 +464,9 @@ class Collection implements \Countable, \IteratorAggregate, \ArrayAccess, \JsonS
                 $exists = $value->offsetExists($field);
                 $plucked[$key] = $exists ? $value->offsetGet($field) : null;
             } elseif (\is_object($value)) {
-                $exists = isset($value->$field) || property_exists($value, (string)$field);
+                $exists = isset($value->$field)
+                    || \array_key_exists($field, get_object_vars($value))
+                    || (method_exists($value, '__get') && property_exists($value, (string)$field));
                 $plucked[$key] = $exists ? $value->$field : null;
             } else {
                 throw new \LogicException('Collection values must be either arrays or objects when using pluck()');

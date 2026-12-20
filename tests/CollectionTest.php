@@ -556,6 +556,24 @@ class CollectionTest extends TestCase
         (void)$collection->pluck('id');
     }
 
+    public function testPluckThrowsOnUninitializedProperty(): void
+    {
+        $collection = new Collection([new class {
+            public int $id;
+        }]);
+
+        $this->expectException(\OutOfBoundsException::class);
+        (void)$collection->pluck('id');
+    }
+
+    public function testPluckThrowsOnInaccessibleProperty(): void
+    {
+        $collection = new Collection([new \RuntimeException('example')]);
+
+        $this->expectException(\OutOfBoundsException::class);
+        (void)$collection->pluck('message');
+    }
+
     public function testPluckReturnsNullValues(): void
     {
         $obj = new \stdClass();
