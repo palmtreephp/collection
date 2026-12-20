@@ -464,9 +464,13 @@ class Collection implements \Countable, \IteratorAggregate, \ArrayAccess, \JsonS
                 $exists = $value->offsetExists($field);
                 $plucked[$key] = $exists ? $value->offsetGet($field) : null;
             } elseif (\is_object($value)) {
-                $exists = isset($value->$field)
-                    || \array_key_exists($field, get_object_vars($value))
-                    || (method_exists($value, '__get') && property_exists($value, (string)$field));
+                $exists = isset($value->$field);
+                if (!$exists && property_exists($value, (string)$field)) {
+                    $property = new \ReflectionProperty($value, (string)$field);
+                    $exists = $property->isPublic() && !$property->isStatic()
+                        ? $property->isInitialized($value) || $property->hasHook(\PropertyHookType::Get)
+                        : method_exists($value, '__get');
+                }
                 $plucked[$key] = $exists ? $value->$field : null;
             } else {
                 throw new \LogicException('Collection values must be either arrays or objects when using pluck()');

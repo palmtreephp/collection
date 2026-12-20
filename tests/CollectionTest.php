@@ -566,6 +566,46 @@ class CollectionTest extends TestCase
         (void)$collection->pluck('id');
     }
 
+    public function testPluckUninitializedPublicPropertyWithMagicGetter(): void
+    {
+        $collection = new Collection([new class {
+            public int $id;
+
+            public function __get(string $name): int
+            {
+                return 42;
+            }
+        }]);
+
+        $this->expectException(\OutOfBoundsException::class);
+        (void)$collection->pluck('id');
+    }
+
+    public function testPluckPrivatePropertyWithMagicGetter(): void
+    {
+        $collection = new Collection([new class {
+            private int $id = 42;
+
+            public function __get(string $name): int
+            {
+                return $this->id;
+            }
+        }]);
+
+        $this->assertSame([42], $collection->pluck('id')->toArray());
+    }
+
+    public function testPluckVirtualPropertyReturningNull(): void
+    {
+        $collection = new Collection([new class {
+            public ?int $id {
+                get => null;
+            }
+        }]);
+
+        $this->assertSame([null], $collection->pluck('id')->toArray());
+    }
+
     public function testPluckThrowsOnInaccessibleProperty(): void
     {
         $collection = new Collection([new \RuntimeException('example')]);
