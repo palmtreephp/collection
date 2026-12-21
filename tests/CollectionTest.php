@@ -600,7 +600,7 @@ class CollectionTest extends TestCase
     {
         $object = new class {
             public int $id;
-            private int $source;
+            private int $source; // @phpstan-ignore property.onlyRead
 
             public function __get(string $name): int
             {
