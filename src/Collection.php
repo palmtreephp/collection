@@ -449,7 +449,7 @@ class Collection implements \Countable, \IteratorAggregate, \ArrayAccess, \JsonS
      * @return Collection<TKey, mixed>
      *
      * @throws \LogicException       if an element is not an array or object
-     * @throws \OutOfBoundsException if an element does not have the field
+     * @throws \OutOfBoundsException if an element does not have a readable field
      */
     #[\NoDiscard]
     public function pluck(string|int $field): self
@@ -464,8 +464,26 @@ class Collection implements \Countable, \IteratorAggregate, \ArrayAccess, \JsonS
                 $exists = $value->offsetExists($field);
                 $plucked[$key] = $exists ? $value->offsetGet($field) : null;
             } elseif (\is_object($value)) {
-                $exists = isset($value->$field) || property_exists($value, (string)$field);
-                $plucked[$key] = $exists ? $value->$field : null;
+                $exists = isset($value->$field);
+                if (!$exists && property_exists($value, (string)$field)) {
+                    $property = new \ReflectionProperty($value, (string)$field);
+                    $exists = ($property->isPublic() && !$property->isStatic()) || method_exists($value, '__get');
+                }
+
+                // An explicitly unset property can invoke __get even when reflection reports it as uninitialized.
+                try {
+                    $plucked[$key] = $exists ? $value->$field : null;
+                } catch (\Error $error) {
+                    if (
+                        $error->getFile() !== __FILE__
+                        || !str_starts_with($error->getMessage(), 'Typed property ')
+                        || !str_ends_with($error->getMessage(), '::$' . $field . ' must not be accessed before initialization')
+                    ) {
+                        throw $error;
+                    }
+
+                    $exists = false;
+                }
             } else {
                 throw new \LogicException('Collection values must be either arrays or objects when using pluck()');
             }

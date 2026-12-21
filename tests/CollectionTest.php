@@ -556,6 +556,97 @@ class CollectionTest extends TestCase
         (void)$collection->pluck('id');
     }
 
+    public function testPluckThrowsOnUninitializedProperty(): void
+    {
+        $collection = new Collection([new class {
+            public int $id;
+        }]);
+
+        $this->expectException(\OutOfBoundsException::class);
+        (void)$collection->pluck('id');
+    }
+
+    public function testPluckUninitializedPublicPropertyWithMagicGetter(): void
+    {
+        $collection = new Collection([new class {
+            public int $id;
+
+            public function __get(string $name): int
+            {
+                return 42;
+            }
+        }]);
+
+        $this->expectException(\OutOfBoundsException::class);
+        (void)$collection->pluck('id');
+    }
+
+    public function testPluckUnsetPublicPropertyWithMagicGetter(): void
+    {
+        $object = new class {
+            public int $id;
+
+            public function __get(string $name): int
+            {
+                return 42;
+            }
+        };
+        unset($object->id);
+
+        $this->assertSame([42], (new Collection([$object]))->pluck('id')->toArray());
+    }
+
+    public function testPluckPreservesErrorsInsideMagicGetter(): void
+    {
+        $object = new class {
+            public int $id;
+            private int $source; // @phpstan-ignore property.onlyRead
+
+            public function __get(string $name): int
+            {
+                return $this->source;
+            }
+        };
+        unset($object->id);
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('::$source must not be accessed before initialization');
+        (void)(new Collection([$object]))->pluck('id');
+    }
+
+    public function testPluckPrivatePropertyWithMagicGetter(): void
+    {
+        $collection = new Collection([new class {
+            private int $id = 42;
+
+            public function __get(string $name): int
+            {
+                return $this->id;
+            }
+        }]);
+
+        $this->assertSame([42], $collection->pluck('id')->toArray());
+    }
+
+    public function testPluckVirtualPropertyReturningNull(): void
+    {
+        $collection = new Collection([new class {
+            public ?int $id {
+                get => null;
+            }
+        }]);
+
+        $this->assertSame([null], $collection->pluck('id')->toArray());
+    }
+
+    public function testPluckThrowsOnInaccessibleProperty(): void
+    {
+        $collection = new Collection([new \RuntimeException('example')]);
+
+        $this->expectException(\OutOfBoundsException::class);
+        (void)$collection->pluck('message');
+    }
+
     public function testPluckReturnsNullValues(): void
     {
         $obj = new \stdClass();
