@@ -467,11 +467,23 @@ class Collection implements \Countable, \IteratorAggregate, \ArrayAccess, \JsonS
                 $exists = isset($value->$field);
                 if (!$exists && property_exists($value, (string)$field)) {
                     $property = new \ReflectionProperty($value, (string)$field);
-                    $exists = $property->isPublic() && !$property->isStatic()
-                        ? $property->isInitialized($value) || $property->hasHook(\PropertyHookType::Get)
-                        : method_exists($value, '__get');
+                    $exists = ($property->isPublic() && !$property->isStatic()) || method_exists($value, '__get');
                 }
-                $plucked[$key] = $exists ? $value->$field : null;
+
+                // An explicitly unset property can invoke __get even when reflection reports it as uninitialized.
+                try {
+                    $plucked[$key] = $exists ? $value->$field : null;
+                } catch (\Error $error) {
+                    if (
+                        $error->getFile() !== __FILE__
+                        || !str_starts_with($error->getMessage(), 'Typed property ')
+                        || !str_ends_with($error->getMessage(), '::$' . $field . ' must not be accessed before initialization')
+                    ) {
+                        throw $error;
+                    }
+
+                    $exists = false;
+                }
             } else {
                 throw new \LogicException('Collection values must be either arrays or objects when using pluck()');
             }

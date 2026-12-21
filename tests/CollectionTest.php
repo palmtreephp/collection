@@ -581,6 +581,39 @@ class CollectionTest extends TestCase
         (void)$collection->pluck('id');
     }
 
+    public function testPluckUnsetPublicPropertyWithMagicGetter(): void
+    {
+        $object = new class {
+            public int $id;
+
+            public function __get(string $name): int
+            {
+                return 42;
+            }
+        };
+        unset($object->id);
+
+        $this->assertSame([42], (new Collection([$object]))->pluck('id')->toArray());
+    }
+
+    public function testPluckPreservesErrorsInsideMagicGetter(): void
+    {
+        $object = new class {
+            public int $id;
+            private int $source;
+
+            public function __get(string $name): int
+            {
+                return $this->source;
+            }
+        };
+        unset($object->id);
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('::$source must not be accessed before initialization');
+        (void)(new Collection([$object]))->pluck('id');
+    }
+
     public function testPluckPrivatePropertyWithMagicGetter(): void
     {
         $collection = new Collection([new class {
