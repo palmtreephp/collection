@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- `pluck()` throws `OutOfBoundsException` instead of `Error` when an object's field is inaccessible or uninitialized.
+- `pluck()` throws `OutOfBoundsException` instead of `Error` when an object's field is private, protected or uninitialized and cannot be read.
+- `pluck()` throws `OutOfBoundsException` for a static property instead of returning `null` with a PHP warning.
 
 ## [7.0.0] - 2026-11-17
 
